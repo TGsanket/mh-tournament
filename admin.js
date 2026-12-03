@@ -25,7 +25,7 @@ function showAdmin(show) {
     loginSection.hidden = show;
     adminArea.hidden = !show;
     logoutBtn.hidden = !show;
-    if (show) { loadRegistrations(); loadRoomTournaments(); loadWinnerTournaments(); }
+    if (show) { loadRegistrations(); refreshTournamentLists(); }
 }
 
 // Keep admin logged in after page refresh
@@ -68,16 +68,39 @@ logoutBtn.addEventListener("click", async (e) => {
     showAdmin(false);
 });
 
-// ---------- CREATE TOURNAMENT ----------
-document.getElementById("tournament-form").addEventListener("submit", async (e) => {
+// ---------- CREATE / EDIT TOURNAMENT ----------
+let editingId = null;
+const tForm = document.getElementById("tournament-form");
+const tMessage = document.getElementById("message");
+
+function toLocalInput(iso) {
+    const d = new Date(iso);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function resetTournamentForm() {
+    editingId = null;
+    tForm.reset();
+    document.getElementById("form-heading").textContent = "Create New Tournament";
+    document.getElementById("tournament-submit").textContent = "Create Tournament";
+    document.getElementById("cancel-edit").hidden = true;
+}
+
+document.getElementById("cancel-edit").addEventListener("click", () => {
+    resetTournamentForm();
+    tMessage.textContent = "Edit cancelled.";
+});
+
+tForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const message = document.getElementById("message");
 
     const { data: { user } } = await window.db.auth.getUser();
     if (!user || !(await isAdmin(user.id))) {
-        message.textContent = "Admin access required.";
+        tMessage.textContent = "Admin access required.";
         return;
     }
+
+    const clean = id => document.getElementById(id).value.trim() || null;
 
     const tournament = {
         title: document.getElementById("title").value.trim(),
@@ -85,21 +108,139 @@ document.getElementById("tournament-form").addEventListener("submit", async (e) 
         map: document.getElementById("map").value.trim(),
         max_slots: Number(document.getElementById("max_slots").value),
         start_time: new Date(document.getElementById("start_time").value).toISOString(),
-        reward_description: document.getElementById("reward_description").value.trim(),
-        status: "published"
+        reward_description: clean("reward_description"),
+        prize_1st: clean("prize_1st"),
+        prize_2nd: clean("prize_2nd"),
+        prize_3rd: clean("prize_3rd"),
+        per_kill_reward: clean("per_kill_reward"),
+        status: document.getElementById("t_status").value
     };
 
-    message.textContent = "Creating tournament...";
-    const { error } = await window.db.from("tournaments").insert([tournament]);
+    let error;
+    if (editingId) {
+        tMessage.textContent = "Updating tournament...";
+        ({ error } = await window.db.from("tournaments").update(tournament).eq("id", editingId));
+    } else {
+        tMessage.textContent = "Creating tournament...";
+        ({ error } = await window.db.from("tournaments").insert([tournament]));
+    }
 
     if (error) {
-        message.textContent = "Error: " + error.message;
+        tMessage.textContent = "Error: " + error.message;
         console.error(error);
-    } else {
-        message.textContent = "Tournament created successfully!";
-        document.getElementById("tournament-form").reset();
+        return;
     }
+
+    tMessage.textContent = editingId ? "Tournament updated!" : "Tournament created successfully!";
+    resetTournamentForm();
+    refreshTournamentLists();
 });
+
+function refreshTournamentLists() {
+    loadManageTournaments();
+    loadRoomTournaments();
+    loadWinnerTournaments();
+}
+
+// ---------- MANAGE TOURNAMENTS (edit / delete) ----------
+async function loadManageTournaments() {
+    const list = document.getElementById("manage-list");
+    const msg = document.getElementById("manage-message");
+    list.replaceChildren();
+    msg.textContent = "Loading...";
+
+    const { data, error } = await window.db
+        .from("tournaments")
+        .select("*")
+        .order("start_time", { ascending: false });
+
+    if (error) { msg.textContent = "Error: " + error.message; return; }
+    if (!data.length) { msg.textContent = "No tournaments yet."; return; }
+    msg.textContent = data.length + " tournament(s)";
+
+    data.forEach(t => {
+        const card = document.createElement("div");
+        card.className = "tournament-card reg-card";
+
+        const h = document.createElement("h3");
+        h.textContent = t.title;
+        const badge = document.createElement("span");
+        badge.className = "badge badge-" + t.status;
+        badge.textContent = t.status;
+        h.append(" ", badge);
+
+        card.append(
+            h,
+            line("Mode", MODE_NAMES[t.game_mode] || t.game_mode),
+            line("Map", t.map),
+            line("Start", new Date(t.start_time).toLocaleString()),
+            line("Slots", String(t.max_slots))
+        );
+
+        const actions = document.createElement("div");
+        actions.className = "reg-actions";
+
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "btn";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => startEdit(t));
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn reject-btn";
+        del.textContent = "Delete";
+        del.addEventListener("click", () => deleteTournament(t));
+
+        actions.append(edit, del);
+        card.append(actions);
+        list.append(card);
+    });
+}
+
+function startEdit(t) {
+    editingId = t.id;
+    document.getElementById("title").value = t.title || "";
+    document.getElementById("game_mode").value = t.game_mode || "";
+    document.getElementById("map").value = t.map || "";
+    document.getElementById("max_slots").value = t.max_slots;
+    document.getElementById("start_time").value = toLocalInput(t.start_time);
+    document.getElementById("reward_description").value = t.reward_description || "";
+    document.getElementById("prize_1st").value = t.prize_1st || "";
+    document.getElementById("prize_2nd").value = t.prize_2nd || "";
+    document.getElementById("prize_3rd").value = t.prize_3rd || "";
+    document.getElementById("per_kill_reward").value = t.per_kill_reward || "";
+    document.getElementById("t_status").value = t.status || "published";
+
+    document.getElementById("form-heading").textContent = "Edit Tournament";
+    document.getElementById("tournament-submit").textContent = "Update Tournament";
+    document.getElementById("cancel-edit").hidden = false;
+    tMessage.textContent = "Editing: " + t.title;
+    tForm.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function deleteTournament(t) {
+    const ok = confirm(
+        'Delete "' + t.title + '"?\n\nAll registrations, room details and winners of this tournament will also be deleted. This cannot be undone.'
+    );
+    if (!ok) return;
+
+    const msg = document.getElementById("manage-message");
+    msg.textContent = "Deleting...";
+
+    const { data, error } = await window.db
+        .from("tournaments")
+        .delete()
+        .eq("id", t.id)
+        .select();
+
+    if (error) { msg.textContent = "Error: " + error.message; console.error(error); return; }
+    if (!data || !data.length) { msg.textContent = "Delete blocked. Run the Step 18 SQL first."; return; }
+
+    if (editingId === t.id) resetTournamentForm();
+    refreshTournamentLists();
+    loadRegistrations();
+}
 
 // ---------- REGISTRATIONS DASHBOARD ----------
 const regList = document.getElementById("reg-list");

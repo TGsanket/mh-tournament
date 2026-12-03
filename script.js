@@ -1,7 +1,33 @@
 document.addEventListener("DOMContentLoaded", () => {
+    setupTabs();
     loadTournaments();
     loadWinners();
+    setInterval(updateCountdowns, 1000);
 });
+
+const MODE_NAMES = {
+    lone_wolf_single: "Lone Wolf 1v1",
+    lone_wolf_duo: "Lone Wolf 2v2",
+    cs_4v4: "Clash Squad 4v4",
+    br_solo: "BR Solo",
+    br_duo: "BR Duo",
+    br_squad: "BR Squad"
+};
+
+let allTournaments = [];
+let filledMap = {};
+let currentFilter = "all";
+
+function setupTabs() {
+    document.querySelectorAll("#filter-tabs .tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+            currentFilter = btn.dataset.filter;
+            document.querySelectorAll("#filter-tabs .tab")
+                .forEach(b => b.classList.toggle("active", b === btn));
+            renderTournaments();
+        });
+    });
+}
 
 async function loadTournaments() {
     const list = document.getElementById("tournament-list");
@@ -9,7 +35,7 @@ async function loadTournaments() {
 
     const { data, error } = await window.db
         .from("tournaments")
-        .select("id, title, game_mode, map, max_slots, start_time, reward_description")
+        .select("id, title, game_mode, map, max_slots, start_time, reward_description, prize_1st, prize_2nd, prize_3rd, per_kill_reward")
         .eq("status", "published")
         .order("start_time", { ascending: true });
 
@@ -19,29 +45,33 @@ async function loadTournaments() {
         return;
     }
 
+    allTournaments = data || [];
+
+    const { data: counts, error: cErr } = await window.db.rpc("get_slot_counts");
+    if (cErr) console.error("Slot count error:", cErr);
+    filledMap = {};
+    (counts || []).forEach(c => filledMap[c.tournament_id] = c.filled);
+
+    renderTournaments();
+}
+
+function renderTournaments() {
+    const list = document.getElementById("tournament-list");
     list.replaceChildren();
 
-    if (!data || data.length === 0) {
+    const shown = allTournaments.filter(t =>
+        currentFilter === "all" || t.game_mode.startsWith(currentFilter));
+
+    if (!allTournaments.length) {
         list.textContent = "No tournaments available yet.";
         return;
     }
+    if (!shown.length) {
+        list.textContent = "No tournaments in this category yet.";
+        return;
+    }
 
-    // Live slot counts
-    const filledMap = {};
-    const { data: counts, error: cErr } = await window.db.rpc("get_slot_counts");
-    if (cErr) console.error("Slot count error:", cErr);
-    (counts || []).forEach(c => filledMap[c.tournament_id] = c.filled);
-
-    const names = {
-        lone_wolf_single: "Lone Wolf 1v1",
-        lone_wolf_duo: "Lone Wolf 2v2",
-        cs_4v4: "Clash Squad 4v4",
-        br_solo: "BR Solo",
-        br_duo: "BR Duo",
-        br_squad: "BR Squad"
-    };
-
-    data.forEach(tournament => {
+    shown.forEach(tournament => {
         const filled = filledMap[tournament.id] || 0;
         const isFull = filled >= tournament.max_slots;
 
@@ -52,8 +82,7 @@ async function loadTournaments() {
         title.textContent = tournament.title || "Free Fire Tournament";
 
         const mode = document.createElement("p");
-        mode.textContent = "Mode: " +
-            (names[tournament.game_mode] || tournament.game_mode);
+        mode.textContent = "Mode: " + (MODE_NAMES[tournament.game_mode] || tournament.game_mode);
 
         const map = document.createElement("p");
         map.textContent = "Map: " + (tournament.map || "Not specified");
@@ -67,9 +96,36 @@ async function loadTournaments() {
                 ? new Date(tournament.start_time).toLocaleString()
                 : "To be announced");
 
-        const reward = document.createElement("p");
-        reward.textContent = "Reward: " +
-            (tournament.reward_description || "To be announced");
+        const countdown = document.createElement("p");
+        countdown.className = "countdown";
+        countdown.dataset.start = tournament.start_time || "";
+
+        card.append(title, mode, map, slots, date, countdown);
+
+        // Prize information (non-cash rewards)
+        const prizes = [];
+        if (tournament.prize_1st) prizes.push("🥇 " + tournament.prize_1st);
+        if (tournament.prize_2nd) prizes.push("🥈 " + tournament.prize_2nd);
+        if (tournament.prize_3rd) prizes.push("🥉 " + tournament.prize_3rd);
+        if (tournament.per_kill_reward) prizes.push("🎯 Per kill: " + tournament.per_kill_reward);
+
+        if (prizes.length) {
+            const box = document.createElement("div");
+            box.className = "prize-box";
+            const head = document.createElement("strong");
+            head.textContent = "Rewards";
+            box.append(head);
+            prizes.forEach(text => {
+                const p = document.createElement("p");
+                p.textContent = text;
+                box.append(p);
+            });
+            card.append(box);
+        } else if (tournament.reward_description) {
+            const reward = document.createElement("p");
+            reward.textContent = "Reward: " + tournament.reward_description;
+            card.append(reward);
+        }
 
         const joinButton = document.createElement("button");
         joinButton.type = "button";
@@ -82,16 +138,36 @@ async function loadTournaments() {
             joinButton.textContent = "Join Tournament";
             joinButton.addEventListener("click", () => {
                 window.location.href =
-                    "register.html?tournament_id=" +
-                    encodeURIComponent(tournament.id);
+                    "register.html?tournament_id=" + encodeURIComponent(tournament.id);
             });
         }
 
-        card.append(title, mode, map, slots, date, reward, joinButton);
+        card.append(joinButton);
         list.appendChild(card);
     });
+
+    updateCountdowns();
 }
 
+function updateCountdowns() {
+    document.querySelectorAll(".countdown").forEach(el => {
+        if (!el.dataset.start) { el.textContent = ""; return; }
+        const ms = new Date(el.dataset.start).getTime() - Date.now();
+        if (ms <= 0) { el.textContent = "⏱ Match started"; return; }
+
+        const s = Math.floor(ms / 1000);
+        const d = Math.floor(s / 86400);
+        const h = Math.floor((s % 86400) / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = s % 60;
+
+        let text = "⏱ Starts in ";
+        if (d > 0) text += d + "d " + h + "h " + m + "m";
+        else if (h > 0) text += h + "h " + m + "m " + sec + "s";
+        else text += m + "m " + sec + "s";
+        el.textContent = text;
+    });
+}
 
 async function loadWinners() {
     const box = document.getElementById("winner-list");
