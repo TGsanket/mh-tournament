@@ -317,3 +317,39 @@ footer {
 .badge-published { background: var(--green); }
 .badge-draft { background: var(--yellow); }
 .badge-completed { background: #9aa4b5; }
+
+/* ===== Step 19: social links + follow banner ===== */
+.social-float {
+    position: fixed;
+    right: 12px;
+    bottom: 14px;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.social-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #fff;
+    text-decoration: none;
+    font-weight: 700;
+    border-radius: 999px;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+.social-link:hover { transform: translateY(-2px) scale(1.05); }
+.social-float .social-link { width: 44px; height: 44px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }
+.social-youtube   { background: #e11d1d; }
+.social-instagram { background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af); }
+.social-discord   { background: #5865f2; }
+
+.follow-banner {
+    background: linear-gradient(135deg, rgba(255, 122, 0, 0.12), rgba(17, 24, 39, 0.9));
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+}
+.follow-banner p { color: var(--muted); max-width: 620px; margin: 0 auto 18px; }
+.follow-box { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 20px; }
+.follow-box .social-link { padding: 10px 18px; }
