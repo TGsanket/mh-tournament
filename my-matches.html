@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Matches - MH TOURNAMENT</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>🔥 MH TOURNAMENT</h1>
+        <p>MY MATCHES</p>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="#" id="logout-btn">Logout</a>
+        </nav>
+    </header>
+
+    <main class="admin-wrap">
+        <p id="user-line"></p>
+        <p id="status-msg">Loading...</p>
+        <div id="match-list"></div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+    <script>
+        const MODE_NAMES = {
+            lone_wolf_single: "Lone Wolf 1v1", lone_wolf_duo: "Lone Wolf 2v2",
+            cs_4v4: "Clash Squad 4v4", br_solo: "BR Solo",
+            br_duo: "BR Duo", br_squad: "BR Squad"
+        };
+        const list = document.getElementById("match-list");
+        const statusMsg = document.getElementById("status-msg");
+
+        function line(label, value) {
+            const p = document.createElement("p");
+            const b = document.createElement("strong");
+            b.textContent = label + ": ";
+            p.append(b, document.createTextNode(value || "-"));
+            return p;
+        }
+
+        document.getElementById("logout-btn").addEventListener("click", async (e) => {
+            e.preventDefault();
+            await window.db.auth.signOut();
+            location.href = "login.html";
+        });
+
+        async function init() {
+            const { data: { session } } = await window.db.auth.getSession();
+            if (!session) { location.href = "login.html?next=my-matches.html"; return; }
+            document.getElementById("user-line").textContent = "Logged in as " + session.user.email;
+
+            const { data: regs, error } = await window.db
+                .from("registrations")
+                .select("id, tournament_id, team_name, real_name, gaming_name, uid, approval_status, created_at")
+                .eq("user_id", session.user.id)
+                .order("created_at", { ascending: false });
+
+            if (error) { statusMsg.textContent = "Error: " + error.message; return; }
+            if (!regs.length) {
+                statusMsg.textContent = "You have not joined any tournament yet.";
+                return;
+            }
+
+            const ids = [...new Set(regs.map(r => r.tournament_id))];
+
+            const { data: ts } = await window.db
+                .from("tournaments")
+                .select("id, title, game_mode, map, start_time")
+                .in("id", ids);
+            const tMap = {};
+            (ts || []).forEach(t => tMap[t.id] = t);
+
+            // RLS returns room rows only for approved players inside the 15 minute window
+            const { data: rooms } = await window.db
+                .from("room_details")
+                .select("tournament_id, room_id, room_password")
+                .in("tournament_id", ids);
+            const roomMap = {};
+            (rooms || []).forEach(r => roomMap[r.tournament_id] = r);
+
+            statusMsg.textContent = regs.length + " registration(s)";
+
+            regs.forEach(reg => {
+                const t = tMap[reg.tournament_id] || {};
+                const card = document.createElement("div");
+                card.className = "tournament-card reg-card";
+
+                const h = document.createElement("h3");
+                h.textContent = t.title || "Tournament";
+                const badge = document.createElement("span");
+                badge.className = "badge badge-" + reg.approval_status;
+                badge.textContent = reg.approval_status;
+                h.append(" ", badge);
+
+                card.append(
+                    h,
+                    line("Mode", MODE_NAMES[t.game_mode] || t.game_mode),
+                    line("Map", t.map),
+                    line("Start", t.start_time ? new Date(t.start_time).toLocaleString() : "To be announced"),
+                    line("Team", reg.team_name),
+                    line("IGN", reg.gaming_name),
+                    line("UID", reg.uid)
+                );
+
+                const box = document.createElement("div");
+                box.className = "room-box";
+
+                if (reg.approval_status === "approved") {
+                    const room = roomMap[reg.tournament_id];
+                    if (room) {
+                        box.append(line("Room ID", room.room_id), line("Password", room.room_password));
+                    } else {
+                        box.textContent = "✅ Approved. Room ID and password appear here 15 minutes before the match. Refresh this page then.";
+                    }
+                } else if (reg.approval_status === "pending") {
+                    box.textContent = "⏳ Waiting for admin approval.";
+                } else {
+                    box.textContent = "❌ Registration rejected.";
+                }
+
+                card.append(box);
+                list.append(card);
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>

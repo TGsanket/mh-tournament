@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Player Login - MH TOURNAMENT</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>🔥 MH TOURNAMENT</h1>
+        <p>PLAYER LOGIN</p>
+        <nav><a href="index.html">Home</a></nav>
+    </header>
+
+    <main class="admin-wrap">
+        <section>
+            <h2 id="form-title">Login</h2>
+            <form id="auth-form">
+                <input type="email" id="email" placeholder="Email" required>
+                <input type="password" id="password" placeholder="Password (min 6 characters)" minlength="6" required>
+                <button type="submit" class="btn" id="auth-btn">Login</button>
+            </form>
+            <p id="auth-message"></p>
+            <p><a href="#" id="toggle-link">New player? Create account</a></p>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+    <script>
+        let signupMode = false;
+        const msg = document.getElementById("auth-message");
+
+        // Safe redirect target: only same-folder .html pages
+        function nextUrl() {
+            const n = new URLSearchParams(location.search).get("next") || "my-matches.html";
+            return /^[A-Za-z0-9_-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(n) ? n : "my-matches.html";
+        }
+
+        (async () => {
+            const { data: { session } } = await window.db.auth.getSession();
+            if (session) location.href = nextUrl();
+        })();
+
+        document.getElementById("toggle-link").addEventListener("click", (e) => {
+            e.preventDefault();
+            signupMode = !signupMode;
+            document.getElementById("form-title").textContent = signupMode ? "Create Account" : "Login";
+            document.getElementById("auth-btn").textContent = signupMode ? "Sign Up" : "Login";
+            e.target.textContent = signupMode ? "Already have an account? Login" : "New player? Create account";
+            msg.textContent = "";
+        });
+
+        document.getElementById("auth-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value;
+            msg.textContent = "Please wait...";
+
+            if (signupMode) {
+                const { data, error } = await window.db.auth.signUp({ email, password });
+                if (error) { msg.textContent = "Error: " + error.message; return; }
+                if (data.session) { location.href = nextUrl(); return; }
+                msg.textContent = "Account created. Check your email to confirm, then login.";
+            } else {
+                const { error } = await window.db.auth.signInWithPassword({ email, password });
+                if (error) { msg.textContent = "Login failed: " + error.message; return; }
+                location.href = nextUrl();
+            }
+        });
+    </script>
+</body>
+</html>

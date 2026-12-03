@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Player Registration - MH TOURNAMENT</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>🔥 MH TOURNAMENT</h1>
+        <p>PLAYER REGISTRATION</p>
+    </header>
+
+    <section class="registration">
+        <h2 id="t-title">Loading...</h2>
+        <p id="t-info"></p>
+
+        <form id="registration-form" hidden>
+            <div id="team-box" hidden>
+                <label for="team-name">Team Name</label>
+                <input type="text" id="team-name" maxlength="40">
+            </div>
+
+            <div id="players"></div>
+
+            <button type="submit" class="btn" id="submit-btn">Submit Registration</button>
+        </form>
+
+        <p id="message"></p>
+        <a href="my-matches.html">My Matches</a> | <a href="index.html">← Back to Home</a>
+    </section>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+    <script>
+        const tournamentId = new URLSearchParams(window.location.search).get("tournament_id");
+        const form = document.getElementById("registration-form");
+        const message = document.getElementById("message");
+        const playersBox = document.getElementById("players");
+        const teamBox = document.getElementById("team-box");
+        const teamInput = document.getElementById("team-name");
+
+        const PLAYER_COUNT = {
+            lone_wolf_single: 1, br_solo: 1,
+            lone_wolf_duo: 2, br_duo: 2,
+            cs_4v4: 4, br_squad: 4
+        };
+        const NAMES = {
+            lone_wolf_single: "Lone Wolf 1v1", lone_wolf_duo: "Lone Wolf 2v2",
+            cs_4v4: "Clash Squad 4v4", br_solo: "BR Solo",
+            br_duo: "BR Duo", br_squad: "BR Squad"
+        };
+        let count = 1;
+        let userId = null;
+
+        function makeField(labelText, id, extra = {}) {
+            const wrap = document.createElement("div");
+            const label = document.createElement("label");
+            label.htmlFor = id;
+            label.textContent = labelText;
+            const input = document.createElement("input");
+            input.type = "text";
+            input.id = id;
+            input.required = true;
+            Object.assign(input, extra);
+            wrap.append(label, input);
+            return wrap;
+        }
+
+        async function init() {
+            if (!tournamentId) {
+                document.getElementById("t-title").textContent = "Tournament not found";
+                message.textContent = "Go back and click Join Tournament again.";
+                return;
+            }
+
+            const { data: { session } } = await window.db.auth.getSession();
+            if (!session) {
+                location.href = "login.html?next=" +
+                    encodeURIComponent("register.html?tournament_id=" + tournamentId);
+                return;
+            }
+            userId = session.user.id;
+
+            const { data: t, error } = await window.db
+                .from("tournaments")
+                .select("id, title, game_mode, map, start_time")
+                .eq("id", tournamentId)
+                .eq("status", "published")
+                .single();
+
+            if (error || !t) {
+                document.getElementById("t-title").textContent = "Tournament not found";
+                return;
+            }
+
+            document.getElementById("t-title").textContent = t.title;
+            document.getElementById("t-info").textContent =
+                (NAMES[t.game_mode] || t.game_mode) + " | " + (t.map || "");
+
+            count = PLAYER_COUNT[t.game_mode] || 1;
+            teamBox.hidden = count === 1;
+            teamInput.required = count > 1;
+
+            for (let i = 1; i <= count; i++) {
+                const group = document.createElement("div");
+                group.className = "player-group";
+                const h = document.createElement("h3");
+                h.textContent = count === 1 ? "Player Details"
+                    : (i === 1 ? "Captain (Player 1)" : "Player " + i);
+                group.append(
+                    h,
+                    makeField("Real Name", "real-" + i, { maxLength: 60 }),
+                    makeField("Free Fire Name (IGN)", "ign-" + i, { maxLength: 40 }),
+                    makeField("Free Fire UID", "uid-" + i,
+                        { maxLength: 15, inputMode: "numeric", pattern: "[0-9]{6,15}",
+                          title: "UID must be 6 to 15 digits" })
+                );
+                playersBox.appendChild(group);
+            }
+            form.hidden = false;
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("submit-btn");
+            btn.disabled = true;
+            message.textContent = "Submitting...";
+
+            const players = [];
+            for (let i = 1; i <= count; i++) {
+                players.push({
+                    real_name: document.getElementById("real-" + i).value.trim(),
+                    gaming_name: document.getElementById("ign-" + i).value.trim(),
+                    uid: document.getElementById("uid-" + i).value.trim()
+                });
+            }
+
+            const captain = players[0];
+            const row = {
+                tournament_id: tournamentId,
+                user_id: userId,
+                real_name: captain.real_name,
+                gaming_name: captain.gaming_name,
+                uid: captain.uid,
+                team_name: count > 1 ? teamInput.value.trim() : null,
+                teammates_json: players.slice(1),
+                approval_status: "pending"
+            };
+
+            const { error } = await window.db.from("registrations").insert([row]);
+
+            if (error) {
+                console.error(error);
+                if (error.code === "23505") {
+                    message.textContent = "This UID is already registered for this tournament.";
+                } else if (error.message.includes("full")) {
+                    message.textContent = "Sorry, this tournament is full.";
+                } else {
+                    message.textContent = "Error: " + error.message;
+                }
+                btn.disabled = false;
+                return;
+            }
+
+            form.hidden = true;
+            message.textContent = "✅ Registration submitted! Status: Pending approval. Check My Matches for updates.";
+        });
+
+        init();
+    </script>
+</body>
+</html>

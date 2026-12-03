@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MH TOURNAMENT - Admin</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <h1>🔥 MH TOURNAMENT</h1>
+    <p>ADMIN PANEL</p>
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="#" id="logout-btn" hidden>Logout</a>
+    </nav>
+</header>
+
+<main class="admin-wrap">
+
+    <section id="login-section">
+        <h2>Admin Login</h2>
+        <form id="login-form">
+            <input type="email" id="admin-email" placeholder="Admin Email" required>
+            <input type="password" id="admin-password" placeholder="Admin Password" required>
+            <button type="submit" class="btn">Login</button>
+        </form>
+        <p id="login-message"></p>
+    </section>
+
+    <div id="admin-area" hidden>
+
+        <section>
+            <h2>Create New Tournament</h2>
+            <form id="tournament-form">
+                <input type="text" id="title" placeholder="Tournament Title" required>
+
+                <select id="game_mode" required>
+                    <option value="">Select Game Mode</option>
+                    <option value="lone_wolf_single">Lone Wolf Single (1v1)</option>
+                    <option value="lone_wolf_duo">Lone Wolf Duo (2v2)</option>
+                    <option value="cs_4v4">CS 4v4</option>
+                    <option value="br_solo">BR Solo</option>
+                    <option value="br_duo">BR Duo</option>
+                    <option value="br_squad">BR Squad</option>
+                </select>
+
+                <input type="text" id="map" placeholder="Map Name" required>
+                <input type="number" id="max_slots" placeholder="Maximum Slots (2 or 50)" min="1" required>
+                <input type="datetime-local" id="start_time" required>
+                <input type="text" id="reward_description" placeholder="Reward Description">
+
+                <button type="submit" class="btn">Create Tournament</button>
+            </form>
+            <p id="message"></p>
+        </section>
+
+        <section>
+            <h2>Room ID &amp; Password</h2>
+            <form id="room-form">
+                <select id="room-tournament" required></select>
+                <input type="text" id="room-id" placeholder="Free Fire Room ID" required>
+                <input type="text" id="room-password" placeholder="Room Password" required>
+                <button type="submit" class="btn">Save Room Details</button>
+            </form>
+            <p id="room-message"></p>
+            <p>Approved players see these 15 minutes before start time.</p>
+        </section>
+
+        <section>
+            <h2>Declare Winners</h2>
+            <form id="winner-form">
+                <select id="win-tournament" required></select>
+
+                <div class="player-group">
+                    <h3>🥇 1st Place</h3>
+                    <select id="win-p1" required></select>
+                    <input type="number" id="win-k1" placeholder="Kills" min="0" value="0">
+                    <input type="text" id="win-r1" placeholder="Reward (e.g. Champion badge)">
+                </div>
+                <div class="player-group">
+                    <h3>🥈 2nd Place (optional)</h3>
+                    <select id="win-p2"></select>
+                    <input type="number" id="win-k2" placeholder="Kills" min="0" value="0">
+                    <input type="text" id="win-r2" placeholder="Reward">
+                </div>
+                <div class="player-group">
+                    <h3>🥉 3rd Place (optional)</h3>
+                    <select id="win-p3"></select>
+                    <input type="number" id="win-k3" placeholder="Kills" min="0" value="0">
+                    <input type="text" id="win-r3" placeholder="Reward">
+                </div>
+
+                <button type="submit" class="btn">Publish Winners</button>
+            </form>
+            <p id="win-message"></p>
+            <p>Only approved players of the selected tournament are listed. Publishing marks the tournament as completed.</p>
+        </section>
+
+        <section>
+            <h2>Registrations</h2>
+            <div class="reg-toolbar">
+                <select id="reg-filter">
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="all">All</option>
+                </select>
+                <button type="button" class="btn" id="reg-refresh">Refresh</button>
+            </div>
+            <p id="reg-message"></p>
+            <div id="reg-list"></div>
+        </section>
+
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

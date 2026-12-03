@@ -1,0 +1,279 @@
+/* ===== MH TOURNAMENT - Gaming theme (mobile-first) ===== */
+:root {
+    --bg: #070a12;
+    --panel: #111827;
+    --panel-2: #172033;
+    --line: #26324a;
+    --orange: #ff7a00;
+    --gold: #ffc233;
+    --text: #f3f4f6;
+    --muted: #9aa4b5;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #facc15;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+    background:
+        radial-gradient(900px 400px at 85% -5%, rgba(255, 122, 0, 0.16), transparent 60%),
+        radial-gradient(700px 400px at 0% 30%, rgba(255, 194, 51, 0.07), transparent 60%),
+        var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+}
+
+a { color: var(--gold); }
+
+/* ---------- Header ---------- */
+header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(10, 14, 24, 0.92);
+    backdrop-filter: blur(8px);
+    padding: 14px 16px 10px;
+    text-align: center;
+    border-bottom: 2px solid var(--orange);
+    box-shadow: 0 4px 24px rgba(255, 122, 0, 0.18);
+}
+
+header h1 {
+    font-size: 1.5rem;
+    letter-spacing: 2px;
+    color: var(--orange);
+    text-shadow: 0 0 14px rgba(255, 122, 0, 0.6);
+}
+
+header p {
+    font-size: 0.75rem;
+    letter-spacing: 3px;
+    color: var(--muted);
+    margin: 2px 0 6px;
+}
+
+nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 6px;
+}
+
+nav a {
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.9rem;
+    padding: 6px 12px;
+    border-radius: 999px;
+    transition: background 0.2s, color 0.2s;
+}
+
+nav a:hover { background: var(--orange); color: #000; }
+
+/* ---------- Hero ---------- */
+.hero {
+    text-align: center;
+    padding: 70px 16px;
+    background:
+        linear-gradient(135deg, rgba(17, 24, 39, 0.85), rgba(48, 27, 10, 0.85)),
+        repeating-linear-gradient(45deg, transparent 0 14px, rgba(255, 122, 0, 0.05) 14px 15px);
+    border-bottom: 1px solid var(--line);
+}
+
+.hero h2 {
+    font-size: 1.7rem;
+    color: var(--gold);
+    letter-spacing: 1px;
+    text-shadow: 0 0 18px rgba(255, 194, 51, 0.45);
+    margin-bottom: 12px;
+}
+
+.hero p { color: var(--muted); margin-bottom: 26px; }
+
+/* ---------- Buttons ---------- */
+.btn {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--orange), var(--gold));
+    color: #111;
+    padding: 12px 26px;
+    border: none;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 800;
+    font-size: 1rem;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    box-shadow: 0 0 16px rgba(255, 122, 0, 0.35);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.btn:hover { transform: translateY(-2px); box-shadow: 0 0 24px rgba(255, 122, 0, 0.6); }
+.btn:disabled, .join-btn:disabled {
+    background: #3a4254; color: #8b93a3; box-shadow: none; cursor: not-allowed; transform: none;
+}
+
+.join-btn { margin-top: 12px; width: 100%; }
+
+/* ---------- Sections ---------- */
+section {
+    padding: 34px 16px;
+    text-align: center;
+}
+
+section h2 {
+    color: var(--orange);
+    letter-spacing: 2px;
+    font-size: 1.25rem;
+    margin-bottom: 22px;
+}
+
+section h2::after {
+    content: "";
+    display: block;
+    width: 60px;
+    height: 3px;
+    margin: 8px auto 0;
+    background: linear-gradient(90deg, var(--orange), var(--gold));
+    border-radius: 2px;
+}
+
+#tournament-list, #winner-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+/* ---------- Cards ---------- */
+.tournament-card {
+    background: linear-gradient(160deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--orange);
+    border-radius: 14px;
+    padding: 18px;
+    text-align: left;
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+
+.tournament-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--gold);
+    box-shadow: 0 8px 28px rgba(255, 122, 0, 0.18);
+}
+
+.tournament-card h3 { color: var(--gold); margin-bottom: 8px; font-size: 1.1rem; }
+.tournament-card p { color: #d5dae3; font-size: 0.95rem; margin: 3px 0; }
+
+/* ---------- Forms (register, login, admin) ---------- */
+.registration form,
+.admin-wrap form { max-width: 520px; margin: 0 auto; }
+
+.registration form { text-align: left; }
+.admin-wrap form { display: flex; flex-direction: column; gap: 10px; }
+
+.registration label { display: block; margin: 12px 0 5px; color: var(--muted); font-size: 0.9rem; }
+
+input, select {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #0c1220;
+    color: var(--text);
+    font-size: 16px;      /* stops iPhone zoom on focus */
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input:focus, select:focus {
+    border-color: var(--orange);
+    box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.25);
+}
+
+input::placeholder { color: #667085; }
+
+.player-group {
+    background: rgba(17, 24, 39, 0.6);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    margin: 16px 0;
+    text-align: left;
+}
+
+.player-group h3 { color: var(--orange); margin-bottom: 6px; }
+.player-group select, .player-group input { margin-top: 8px; }
+
+#message, #login-message, #auth-message { margin: 16px 0; color: var(--gold); }
+
+/* ---------- Admin / My Matches ---------- */
+.admin-wrap { max-width: 760px; margin: 0 auto; padding: 8px 14px 50px; }
+.admin-wrap section { padding: 26px 0; border-bottom: 1px solid var(--line); }
+.admin-wrap a { color: var(--gold); }
+.admin-wrap button.btn { width: 100%; }
+
+.reg-toolbar { display: flex; gap: 10px; justify-content: center; margin-bottom: 12px; }
+.reg-toolbar select { width: auto; flex: 1; }
+.reg-toolbar .btn { width: auto; padding: 10px 18px; }
+
+.reg-card { text-align: left; }
+.reg-card p { margin: 4px 0; }
+.reg-actions { display: flex; gap: 10px; margin-top: 14px; }
+.reg-actions .btn { flex: 1; width: auto; padding: 10px; }
+.approve-btn { background: var(--green); box-shadow: 0 0 14px rgba(34, 197, 94, 0.35); color: #04140a; }
+.reject-btn { background: var(--red); box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); color: #fff; }
+
+.badge {
+    font-size: 0.7rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    color: #111;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    vertical-align: middle;
+}
+.badge-pending { background: var(--yellow); }
+.badge-approved { background: var(--green); }
+.badge-rejected { background: var(--red); color: #fff; }
+
+.room-box {
+    margin-top: 14px;
+    padding: 12px;
+    border: 1px dashed var(--orange);
+    border-radius: 10px;
+    background: rgba(255, 122, 0, 0.06);
+}
+
+/* ---------- Footer ---------- */
+footer {
+    background: #0a0e18;
+    border-top: 1px solid var(--line);
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* ---------- Tablet / Desktop ---------- */
+@media (min-width: 700px) {
+    header h1 { font-size: 2rem; }
+    .hero { padding: 100px 20px; }
+    .hero h2 { font-size: 2.4rem; }
+    #tournament-list, #winner-list { grid-template-columns: repeat(2, 1fr); }
+    .join-btn { width: auto; }
+}
+
+@media (min-width: 1000px) {
+    #tournament-list, #winner-list { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
+}
