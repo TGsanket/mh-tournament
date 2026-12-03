@@ -381,3 +381,13 @@ document.getElementById("winner-form").addEventListener("submit", async (e) => {
 
     winMsg.textContent = "Winners published on the homepage!";
 });
+
+
+// ---------- AUTO SLOTS FROM GAME MODE ----------
+document.getElementById("game_mode").addEventListener("change", (e) => {
+    const slots = document.getElementById("max_slots");
+    const mode = e.target.value;
+    if (mode.startsWith("br_")) slots.value = 50;
+    else if (mode) slots.value = 2;
+    else slots.value = "";
+});

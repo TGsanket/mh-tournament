@@ -38,16 +38,31 @@
 
                 <select id="game_mode" required>
                     <option value="">Select Game Mode</option>
-                    <option value="lone_wolf_single">Lone Wolf Single (1v1)</option>
-                    <option value="lone_wolf_duo">Lone Wolf Duo (2v2)</option>
-                    <option value="cs_4v4">CS 4v4</option>
-                    <option value="br_solo">BR Solo</option>
-                    <option value="br_duo">BR Duo</option>
-                    <option value="br_squad">BR Squad</option>
+                    <optgroup label="Battle Royale (50 slots)">
+                        <option value="br_solo">BR Solo</option>
+                        <option value="br_duo">BR Duo</option>
+                        <option value="br_squad">BR Squad</option>
+                    </optgroup>
+                    <optgroup label="Clash Squad (2 teams)">
+                        <option value="cs_4v4">CS 4v4</option>
+                    </optgroup>
+                    <optgroup label="Lone Wolf (2 slots)">
+                        <option value="lone_wolf_single">Lone Wolf Single (1v1)</option>
+                        <option value="lone_wolf_duo">Lone Wolf Duo (2v2)</option>
+                    </optgroup>
                 </select>
 
-                <input type="text" id="map" placeholder="Map Name" required>
-                <input type="number" id="max_slots" placeholder="Maximum Slots (2 or 50)" min="1" required>
+                <select id="map" required>
+                    <option value="">Select Map</option>
+                    <option value="Bermuda">Bermuda</option>
+                    <option value="Purgatory">Purgatory</option>
+                    <option value="Kalahari">Kalahari</option>
+                    <option value="Alpine">Alpine</option>
+                    <option value="NeXTerra">NeXTerra</option>
+                    <option value="Solara">Solara</option>
+                    <option value="Iron Cage">Iron Cage</option>
+                </select>
+                <input type="number" id="max_slots" placeholder="Slots (auto-filled from mode)" min="1" readonly required>
                 <input type="datetime-local" id="start_time" required>
                 <input type="text" id="reward_description" placeholder="Reward Description">
 
