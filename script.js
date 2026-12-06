@@ -36,7 +36,7 @@ async function loadTournaments() {
 
     const { data, error } = await window.db
         .from("tournaments")
-        .select("id, title, game_mode, map, max_slots, start_time, reward_description, prize_1st, prize_2nd, prize_3rd, per_kill_reward")
+        .select("id, title, game_mode, map, max_slots, start_time, entry_fee, reward_description, prize_1st, prize_2nd, prize_3rd, per_kill_reward")
         .eq("status", "published")
         .order("start_time", { ascending: true });
 
@@ -101,7 +101,12 @@ function renderTournaments() {
         countdown.className = "countdown";
         countdown.dataset.start = tournament.start_time || "";
 
-        card.append(title, mode, map, slots, date, countdown);
+        const fee = document.createElement("p");
+        const paid = tournament.entry_fee > 0;
+        fee.className = "entry-fee " + (paid ? "paid" : "free");
+        fee.textContent = paid ? "💳 Entry: ₹" + tournament.entry_fee : "🆓 FREE Entry";
+
+        card.append(title, mode, map, slots, fee, date, countdown);
 
         // Prize information (non-cash rewards)
         const prizes = [];

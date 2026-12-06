@@ -69,7 +69,7 @@
 
             const { data: ts } = await window.db
                 .from("tournaments")
-                .select("id, title, game_mode, map, start_time")
+                .select("id, title, game_mode, map, start_time, entry_fee")
                 .in("id", ids);
             const tMap = {};
             (ts || []).forEach(t => tMap[t.id] = t);
@@ -101,6 +101,7 @@
                     line("Mode", MODE_NAMES[t.game_mode] || t.game_mode),
                     line("Map", t.map),
                     line("Start", t.start_time ? new Date(t.start_time).toLocaleString() : "To be announced"),
+                    line("Entry", t.entry_fee > 0 ? "₹" + t.entry_fee : "Free"),
                     line("Team", reg.team_name),
                     line("IGN", reg.gaming_name),
                     line("UID", reg.uid)
@@ -117,7 +118,9 @@
                         box.textContent = "✅ Approved. Room ID and password appear here 15 minutes before the match. Refresh this page then.";
                     }
                 } else if (reg.approval_status === "pending") {
-                    box.textContent = "⏳ Waiting for admin approval.";
+                    box.textContent = t.entry_fee > 0
+                        ? "⏳ Payment screenshot received. Waiting for the admin to verify and approve."
+                        : "⏳ Waiting for admin approval.";
                 } else {
                     box.textContent = "❌ Registration rejected.";
                 }

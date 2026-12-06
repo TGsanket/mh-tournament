@@ -24,6 +24,19 @@
 
             <div id="players"></div>
 
+            <div id="pay-box" class="player-group" hidden>
+                <h3>💳 Payment</h3>
+                <p id="pay-amount"></p>
+                <p id="pay-upi"></p>
+                <img id="pay-qr" class="pay-qr" alt="Payment QR code" hidden>
+                <p id="pay-qr-msg" class="hint"></p>
+                <p class="hint">Scan the QR with any UPI app and pay the exact amount. Then upload the payment screenshot below.</p>
+                <label for="pay-txn">UPI Transaction ID / UTR (optional)</label>
+                <input type="text" id="pay-txn" maxlength="40" autocomplete="off">
+                <label for="pay-proof">Payment Screenshot (required)</label>
+                <input type="file" id="pay-proof" accept="image/jpeg,image/png,image/webp">
+            </div>
+
             <button type="submit" class="btn" id="submit-btn">Submit Registration</button>
         </form>
 
@@ -51,8 +64,10 @@
             cs_4v4: "Clash Squad 4v4", br_solo: "BR Solo",
             br_duo: "BR Duo", br_squad: "BR Squad"
         };
+        const PROOF_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
         let count = 1;
         let userId = null;
+        let entryFee = 0;
 
         function makeField(labelText, id, extra = {}) {
             const wrap = document.createElement("div");
@@ -85,7 +100,7 @@
 
             const { data: t, error } = await window.db
                 .from("tournaments")
-                .select("id, title, game_mode, map, start_time")
+                .select("id, title, game_mode, map, start_time, entry_fee, upi_id, payment_qr_path")
                 .eq("id", tournamentId)
                 .eq("status", "published")
                 .single();
@@ -97,7 +112,9 @@
 
             document.getElementById("t-title").textContent = t.title;
             document.getElementById("t-info").textContent =
-                (NAMES[t.game_mode] || t.game_mode) + " | " + (t.map || "");
+                (NAMES[t.game_mode] || t.game_mode) + " | " + (t.map || "") +
+                " | " + (t.entry_fee > 0 ? "Entry ₹" + t.entry_fee : "FREE");
+            entryFee = t.entry_fee || 0;
 
             count = PLAYER_COUNT[t.game_mode] || 1;
             teamBox.hidden = count === 1;
@@ -119,6 +136,31 @@
                 );
                 playersBox.appendChild(group);
             }
+            // Paid tournament: show fee, UPI ID and QR; screenshot becomes required
+            if (entryFee > 0) {
+                document.getElementById("pay-box").hidden = false;
+                document.getElementById("pay-proof").required = true;
+                document.getElementById("pay-amount").textContent = "Amount to pay: ₹" + entryFee;
+                if (t.upi_id) document.getElementById("pay-upi").textContent = "UPI ID: " + t.upi_id;
+
+                const qrMsg = document.getElementById("pay-qr-msg");
+                if (t.payment_qr_path) {
+                    const { data: qr, error: qrErr } = await window.db.storage
+                        .from("payment-qr")
+                        .createSignedUrl(t.payment_qr_path, 3600);
+                    if (qr && qr.signedUrl) {
+                        const img = document.getElementById("pay-qr");
+                        img.src = qr.signedUrl;
+                        img.hidden = false;
+                    } else {
+                        console.error(qrErr);
+                        qrMsg.textContent = "QR could not be loaded. Contact the admin.";
+                    }
+                } else {
+                    qrMsg.textContent = "Payment QR is not available yet. Contact the admin.";
+                }
+            }
+
             // Autofill the first player from the saved profile (if any)
             const { data: prof } = await window.db
                 .from("player_profiles")
@@ -149,6 +191,34 @@
                 });
             }
 
+            // Paid tournament: upload the payment screenshot first
+            let proofPath = null;
+            if (entryFee > 0) {
+                const file = document.getElementById("pay-proof").files[0];
+                const ext = file && PROOF_TYPES[file.type];
+                if (!file || !ext) {
+                    message.textContent = "Upload a JPG, PNG or WEBP payment screenshot.";
+                    btn.disabled = false;
+                    return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                    message.textContent = "Screenshot must be under 5 MB.";
+                    btn.disabled = false;
+                    return;
+                }
+                message.textContent = "Uploading screenshot...";
+                proofPath = userId + "/" + tournamentId + "-" + Date.now() + "." + ext;
+                const up = await window.db.storage.from("payment-proofs")
+                    .upload(proofPath, file, { contentType: file.type });
+                if (up.error) {
+                    console.error(up.error);
+                    message.textContent = "Screenshot upload failed: " + up.error.message;
+                    btn.disabled = false;
+                    return;
+                }
+                message.textContent = "Submitting...";
+            }
+
             const captain = players[0];
             const row = {
                 tournament_id: tournamentId,
@@ -158,7 +228,9 @@
                 uid: captain.uid,
                 team_name: count > 1 ? teamInput.value.trim() : null,
                 teammates_json: players.slice(1),
-                approval_status: "pending"
+                approval_status: "pending",
+                payment_proof_path: proofPath,
+                payment_txn_id: document.getElementById("pay-txn").value.trim().toUpperCase() || null
             };
 
             const { error } = await window.db.from("registrations").insert([row]);
@@ -166,7 +238,9 @@
             if (error) {
                 console.error(error);
                 if (error.code === "23505") {
-                    message.textContent = "This UID is already registered for this tournament.";
+                    message.textContent = /txn/i.test(error.message)
+                        ? "This transaction ID was already used."
+                        : "This UID is already registered for this tournament.";
                 } else if (error.message.includes("full")) {
                     message.textContent = "Sorry, this tournament is full.";
                 } else {
@@ -177,7 +251,9 @@
             }
 
             form.hidden = true;
-            message.textContent = "✅ Registration submitted! Status: Pending approval. Check My Matches for updates.";
+            message.textContent = entryFee > 0
+                ? "✅ Registration and payment proof submitted! The admin will verify your payment and approve you. Check My Matches for updates."
+                : "✅ Registration submitted! Status: Pending approval. Check My Matches for updates.";
         });
 
         init();

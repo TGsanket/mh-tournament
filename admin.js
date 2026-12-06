@@ -7,6 +7,9 @@ const MODE_NAMES = {
     br_squad: "BR Squad"
 };
 
+const IMG_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const MAX_IMG_BYTES = 5 * 1024 * 1024;
+
 const loginSection = document.getElementById("login-section");
 const adminArea = document.getElementById("admin-area");
 const logoutBtn = document.getElementById("logout-btn");
@@ -70,6 +73,7 @@ logoutBtn.addEventListener("click", async (e) => {
 
 // ---------- CREATE / EDIT TOURNAMENT ----------
 let editingId = null;
+let editingQrPath = null;
 const tForm = document.getElementById("tournament-form");
 const tMessage = document.getElementById("message");
 
@@ -80,6 +84,8 @@ function toLocalInput(iso) {
 
 function resetTournamentForm() {
     editingId = null;
+    editingQrPath = null;
+    document.getElementById("qr-current").textContent = "";
     tForm.reset();
     document.getElementById("form-heading").textContent = "Create New Tournament";
     document.getElementById("tournament-submit").textContent = "Create Tournament";
@@ -113,25 +119,71 @@ tForm.addEventListener("submit", async (e) => {
         prize_2nd: clean("prize_2nd"),
         prize_3rd: clean("prize_3rd"),
         per_kill_reward: clean("per_kill_reward"),
+        entry_fee: Math.max(0, parseInt(document.getElementById("entry_fee").value, 10) || 0),
+        upi_id: clean("upi_id"),
         status: document.getElementById("t_status").value
     };
 
+    // Paid tournament checks
+    const qrFile = document.getElementById("qr_file").files[0] || null;
+    if (qrFile && !IMG_TYPES[qrFile.type]) {
+        tMessage.textContent = "QR must be a JPG, PNG or WEBP image.";
+        return;
+    }
+    if (qrFile && qrFile.size > MAX_IMG_BYTES) {
+        tMessage.textContent = "QR image must be under 5 MB.";
+        return;
+    }
+    if (tournament.entry_fee > 0 && !qrFile && !editingQrPath) {
+        tMessage.textContent = "A paid tournament needs a payment QR image. Choose a file.";
+        return;
+    }
+
+    const wasEditing = !!editingId;
+    let savedId = editingId;
     let error;
     if (editingId) {
         tMessage.textContent = "Updating tournament...";
         ({ error } = await window.db.from("tournaments").update(tournament).eq("id", editingId));
     } else {
         tMessage.textContent = "Creating tournament...";
-        ({ error } = await window.db.from("tournaments").insert([tournament]));
+        let created;
+        ({ data: created, error } = await window.db.from("tournaments").insert([tournament]).select("id").single());
+        savedId = created && created.id;
     }
 
     if (error) {
-        tMessage.textContent = "Error: " + error.message;
+        tMessage.textContent = "Error: " + error.message + " (Run the Step 23 SQL first.)";
         console.error(error);
         return;
     }
 
-    tMessage.textContent = editingId ? "Tournament updated!" : "Tournament created successfully!";
+    // Upload the QR image (if a new one was chosen)
+    if (qrFile && savedId) {
+        tMessage.textContent = "Uploading QR...";
+        const path = savedId + "/qr-" + Date.now() + "." + IMG_TYPES[qrFile.type];
+        const up = await window.db.storage.from("payment-qr")
+            .upload(path, qrFile, { contentType: qrFile.type });
+        if (up.error) {
+            console.error(up.error);
+            tMessage.textContent = "Tournament saved, but QR upload failed: " + up.error.message +
+                ". Click Edit on the tournament and try the QR again.";
+            refreshTournamentLists();
+            return;
+        }
+        const pu = await window.db.from("tournaments")
+            .update({ payment_qr_path: path }).eq("id", savedId);
+        if (pu.error) {
+            tMessage.textContent = "QR uploaded, but saving it failed: " + pu.error.message;
+            refreshTournamentLists();
+            return;
+        }
+        if (editingQrPath) {
+            await window.db.storage.from("payment-qr").remove([editingQrPath]);  // best effort
+        }
+    }
+
+    tMessage.textContent = wasEditing ? "Tournament updated!" : "Tournament created successfully!";
     resetTournamentForm();
     refreshTournamentLists();
 });
@@ -174,7 +226,8 @@ async function loadManageTournaments() {
             line("Mode", MODE_NAMES[t.game_mode] || t.game_mode),
             line("Map", t.map),
             line("Start", new Date(t.start_time).toLocaleString()),
-            line("Slots", String(t.max_slots))
+            line("Slots", String(t.max_slots)),
+            line("Entry", t.entry_fee > 0 ? "₹" + t.entry_fee + (t.payment_qr_path ? " (QR uploaded)" : " (QR missing!)") : "Free")
         );
 
         const actions = document.createElement("div");
@@ -211,6 +264,11 @@ function startEdit(t) {
     document.getElementById("prize_3rd").value = t.prize_3rd || "";
     document.getElementById("per_kill_reward").value = t.per_kill_reward || "";
     document.getElementById("t_status").value = t.status || "published";
+    document.getElementById("entry_fee").value = t.entry_fee || 0;
+    document.getElementById("upi_id").value = t.upi_id || "";
+    editingQrPath = t.payment_qr_path || null;
+    document.getElementById("qr-current").textContent =
+        editingQrPath ? "✅ A QR is already uploaded. Choose a file only to replace it." : "";
 
     document.getElementById("form-heading").textContent = "Edit Tournament";
     document.getElementById("tournament-submit").textContent = "Update Tournament";
@@ -280,7 +338,7 @@ async function loadRegistrations() {
 
     const { data: tournaments, error: tErr } = await window.db
         .from("tournaments")
-        .select("id, title, game_mode, max_slots");
+        .select("id, title, game_mode, max_slots, entry_fee");
 
     if (tErr) {
         regMessage.textContent = "Error: " + tErr.message;
@@ -323,6 +381,16 @@ async function loadRegistrations() {
         (profs || []).forEach(p => profMap[p.user_id] = p);
     }
 
+    // Signed links for payment screenshots (valid 1 hour)
+    const proofMap = {};
+    const proofPaths = data.map(r => r.payment_proof_path).filter(Boolean);
+    if (proofPaths.length) {
+        const { data: signed } = await window.db.storage
+            .from("payment-proofs")
+            .createSignedUrls(proofPaths, 3600);
+        (signed || []).forEach(s => { if (s.signedUrl) proofMap[s.path] = s.signedUrl; });
+    }
+
     data.forEach(reg => {
         const t = tMap[reg.tournament_id] || {};
         const card = document.createElement("div");
@@ -350,6 +418,30 @@ async function loadRegistrations() {
                 card.append(line("Player " + (i + 2),
                     `${m.real_name} | IGN: ${m.gaming_name} | UID: ${m.uid}`));
             });
+        }
+
+        if (t.entry_fee > 0) {
+            card.append(line("Entry Fee", "₹" + t.entry_fee), line("Txn ID", reg.payment_txn_id));
+            const proofUrl = proofMap[reg.payment_proof_path];
+            if (proofUrl) {
+                const a = document.createElement("a");
+                a.href = proofUrl;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                const img = document.createElement("img");
+                img.src = proofUrl;
+                img.alt = "Payment screenshot";
+                img.className = "proof-thumb";
+                img.loading = "lazy";
+                a.append(img);
+                const wrap = document.createElement("p");
+                const b = document.createElement("strong");
+                b.textContent = "Payment proof (tap to enlarge):";
+                wrap.append(b, document.createElement("br"), a);
+                card.append(wrap);
+            } else {
+                card.append(line("Payment proof", "⚠ Not found"));
+            }
         }
 
         const pr = profMap[reg.user_id];
