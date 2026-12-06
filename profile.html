@@ -59,10 +59,15 @@
                 <input type="url" id="instagram_link" maxlength="200"
                        placeholder="https://www.instagram.com/yourname">
 
+                <label class="check-row" for="is_public">
+                    <input type="checkbox" id="is_public" checked>
+                    <span>Show my profile to other players</span>
+                </label>
+
                 <button type="submit" class="btn" id="save-btn">Save Profile</button>
             </form>
             <p id="profile-message"></p>
-            <p class="hint">🔒 Your real name, date of birth and Instagram are private. Only you and the admin can see them. Other players only see your Free Fire name.</p>
+            <p class="hint">👀 Logged-in players can see your real name, gender, Free Fire name, UID and Instagram while "Show my profile" is on. 🔒 Your date of birth is private: only you and the admin can see it.</p>
         </section>
 
         <section>
@@ -148,6 +153,7 @@
 
         function fillForm(p) {
             FIELDS.forEach(f => { document.getElementById(f).value = (p && p[f]) || ""; });
+            document.getElementById("is_public").checked = p ? p.is_public !== false : true;
         }
 
         document.getElementById("dob").max = new Date().toISOString().slice(0, 10);
@@ -164,6 +170,7 @@
 
             const row = { user_id: userId, updated_at: new Date().toISOString() };
             FIELDS.forEach(f => { row[f] = clean(f); });
+            row.is_public = document.getElementById("is_public").checked;
 
             if (row.instagram_link && !safeInstaUrl(row.instagram_link)) {
                 msg.textContent = "Instagram link must start with https://www.instagram.com/";

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Player Profile - MH TOURNAMENT</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>🔥 MH TOURNAMENT</h1>
+        <p>PLAYER PROFILE</p>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="profile.html">My Profile</a>
+            <a href="my-matches.html">My Matches</a>
+        </nav>
+    </header>
+
+    <main class="admin-wrap">
+        <section>
+            <h2>Player Card</h2>
+            <div id="profile-card" class="tournament-card reg-card">
+                <p>Loading...</p>
+            </div>
+            <p><a href="#" id="back-link">← Back</a></p>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+    <script>
+        const GENDER_NAMES = {
+            male: "Male", female: "Female", other: "Other", prefer_not_to_say: "Prefer not to say"
+        };
+        const card = document.getElementById("profile-card");
+        const targetId = new URLSearchParams(location.search).get("user_id");
+
+        document.getElementById("back-link").addEventListener("click", (e) => {
+            e.preventDefault();
+            if (history.length > 1) history.back(); else location.href = "index.html";
+        });
+
+        function line(label, value) {
+            const p = document.createElement("p");
+            const b = document.createElement("strong");
+            b.textContent = label + ": ";
+            p.append(b, document.createTextNode(value || "-"));
+            return p;
+        }
+
+        // Only real https Instagram links are allowed (blocks javascript: and other sites)
+        function safeInstaUrl(text) {
+            if (!text) return null;
+            try {
+                const u = new URL(text);
+                const host = u.hostname.toLowerCase();
+                if (u.protocol === "https:" &&
+                    (host === "instagram.com" || host === "www.instagram.com") &&
+                    u.pathname.length > 1) return u.href;
+            } catch (e) { /* invalid URL */ }
+            return null;
+        }
+
+        async function init() {
+            if (!targetId) { card.textContent = "Player not found."; return; }
+
+            const { data: { session } } = await window.db.auth.getSession();
+            if (!session) {
+                location.href = "login.html?next=" +
+                    encodeURIComponent("player-profile.html?user_id=" + targetId);
+                return;
+            }
+
+            const { data, error } = await window.db
+                .rpc("get_player_profile", { p_user_id: targetId });
+
+            if (error) {
+                console.error(error);
+                const missing = /function|schema cache|does not exist/i.test(error.message || "");
+                card.textContent = missing
+                    ? "Not set up yet. Admin: run sql/step21-view-other-players.sql in Supabase, then refresh."
+                    : "Unable to load profile. Error: " + error.message;
+                return;
+            }
+
+            const p = data && data[0];
+            if (!p) {
+                card.textContent = "This player has not filled or has hidden their profile.";
+                return;
+            }
+
+            card.replaceChildren();
+            const h = document.createElement("h3");
+            h.textContent = p.game_name || p.real_name || "Player";
+            card.append(
+                h,
+                line("Real Name", p.real_name),
+                line("Gender", GENDER_NAMES[p.gender]),
+                line("Free Fire Name", p.game_name),
+                line("Free Fire UID", p.game_uid)
+            );
+
+            const ig = document.createElement("p");
+            const b = document.createElement("strong");
+            b.textContent = "Instagram: ";
+            ig.append(b, document.createTextNode(p.instagram_name || "-"));
+            const url = safeInstaUrl(p.instagram_link);
+            if (url) {
+                const a = document.createElement("a");
+                a.href = url;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                a.textContent = " Open ↗";
+                ig.append(a);
+            }
+            card.append(ig);
+        }
+
+        init();
+    </script>
+    <script src="social.js"></script>
+</body>
+</html>

@@ -70,7 +70,10 @@
 
             if (error) {
                 console.error(error);
-                statusMsg.textContent = "Unable to load players. (Run the Step 20 SQL in Supabase first.)";
+                const missing = /function|schema cache|does not exist/i.test(error.message || "");
+                statusMsg.textContent = missing
+                    ? "Players list is not set up yet. Admin: run sql/step20-profiles-players.sql in Supabase, then refresh."
+                    : "Unable to load players. Error: " + error.message;
                 return;
             }
 
@@ -93,6 +96,14 @@
                 badge.textContent = p.approval_status;
                 h.append(" ", badge);
                 card.append(h);
+
+                if (p.user_id) {
+                    const view = document.createElement("a");
+                    view.className = "btn btn-ghost btn-small";
+                    view.href = "player-profile.html?user_id=" + encodeURIComponent(p.user_id);
+                    view.textContent = "👤 View Profile";
+                    card.append(view);
+                }
 
                 if (p.team_name) {
                     const members = [p.gaming_name, ...(p.teammates || [])].filter(Boolean);
