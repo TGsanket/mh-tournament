@@ -61,7 +61,10 @@
             if (signupMode) {
                 const { data, error } = await window.db.auth.signUp({ email, password });
                 if (error) { msg.textContent = "Error: " + error.message; return; }
-                if (data.session) { location.href = nextUrl(); return; }
+                if (data.session) {
+                    location.href = new URLSearchParams(location.search).get("next") ? nextUrl() : "profile.html";
+                    return;
+                }
                 msg.textContent = "Account created. Check your email to confirm, then login.";
             } else {
                 const { error } = await window.db.auth.signInWithPassword({ email, password });

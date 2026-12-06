@@ -28,7 +28,7 @@
         </form>
 
         <p id="message"></p>
-        <a href="my-matches.html">My Matches</a> | <a href="index.html">← Back to Home</a>
+        <a href="profile.html">My Profile</a> | <a href="my-matches.html">My Matches</a> | <a href="index.html">← Back to Home</a>
     </section>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -119,6 +119,18 @@
                 );
                 playersBox.appendChild(group);
             }
+            // Autofill the first player from the saved profile (if any)
+            const { data: prof } = await window.db
+                .from("player_profiles")
+                .select("real_name, game_name, game_uid")
+                .eq("user_id", userId)
+                .maybeSingle();
+            if (prof) {
+                if (prof.real_name) document.getElementById("real-1").value = prof.real_name;
+                if (prof.game_name) document.getElementById("ign-1").value = prof.game_name;
+                if (prof.game_uid) document.getElementById("uid-1").value = prof.game_uid;
+            }
+
             form.hidden = false;
         }
 

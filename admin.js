@@ -258,6 +258,22 @@ function line(label, value) {
     return p;
 }
 
+const GENDER_NAMES = {
+    male: "Male", female: "Female", other: "Other", prefer_not_to_say: "Prefer not to say"
+};
+
+function safeInstaUrl(text) {
+    if (!text) return null;
+    try {
+        const u = new URL(text);
+        const host = u.hostname.toLowerCase();
+        if (u.protocol === "https:" &&
+            (host === "instagram.com" || host === "www.instagram.com") &&
+            u.pathname.length > 1) return u.href;
+    } catch (e) { /* invalid URL */ }
+    return null;
+}
+
 async function loadRegistrations() {
     regMessage.textContent = "Loading...";
     regList.replaceChildren();
@@ -296,6 +312,17 @@ async function loadRegistrations() {
     }
     regMessage.textContent = data.length + " registration(s)";
 
+    // Player profile details (DOB, gender, Instagram) for the admin to verify players
+    const profMap = {};
+    const userIds = [...new Set(data.map(r => r.user_id).filter(Boolean))];
+    if (userIds.length) {
+        const { data: profs } = await window.db
+            .from("player_profiles")
+            .select("*")
+            .in("user_id", userIds);
+        (profs || []).forEach(p => profMap[p.user_id] = p);
+    }
+
     data.forEach(reg => {
         const t = tMap[reg.tournament_id] || {};
         const card = document.createElement("div");
@@ -323,6 +350,28 @@ async function loadRegistrations() {
                 card.append(line("Player " + (i + 2),
                     `${m.real_name} | IGN: ${m.gaming_name} | UID: ${m.uid}`));
             });
+        }
+
+        const pr = profMap[reg.user_id];
+        if (pr) {
+            card.append(
+                line("DOB", pr.dob ? new Date(pr.dob + "T00:00:00").toLocaleDateString() : ""),
+                line("Gender", GENDER_NAMES[pr.gender])
+            );
+            const ig = document.createElement("p");
+            const b = document.createElement("strong");
+            b.textContent = "Instagram: ";
+            ig.append(b, document.createTextNode(pr.instagram_name || "-"));
+            const igUrl = safeInstaUrl(pr.instagram_link);
+            if (igUrl) {
+                const a = document.createElement("a");
+                a.href = igUrl;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                a.textContent = " Open ↗";
+                ig.append(a);
+            }
+            card.append(ig);
         }
 
         card.append(line("Registered", new Date(reg.created_at).toLocaleString()));

@@ -142,7 +142,16 @@ function renderTournaments() {
             });
         }
 
-        card.append(joinButton);
+        const playersLink = document.createElement("a");
+        playersLink.className = "btn btn-ghost";
+        playersLink.href = "players.html?tournament_id=" + encodeURIComponent(tournament.id);
+        playersLink.textContent = "👥 Players (" + filled + ")";
+
+        const actions = document.createElement("div");
+        actions.className = "card-actions";
+        actions.append(joinButton, playersLink);
+
+        card.append(actions);
         list.appendChild(card);
     });
 

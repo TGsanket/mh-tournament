@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registered Players - MH TOURNAMENT</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>🔥 MH TOURNAMENT</h1>
+        <p>REGISTERED PLAYERS</p>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="profile.html">Profile</a>
+            <a href="my-matches.html">My Matches</a>
+        </nav>
+    </header>
+
+    <main class="admin-wrap">
+        <section>
+            <h2 id="t-title">Loading...</h2>
+            <p id="t-info"></p>
+            <p id="t-count" class="countdown"></p>
+            <p id="status-msg"></p>
+            <div id="player-list" class="player-list"></div>
+            <p><a id="join-link" href="index.html#tournaments">Join this tournament</a> | <a href="index.html">← Back to Home</a></p>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+    <script>
+        const MODE_NAMES = {
+            lone_wolf_single: "Lone Wolf 1v1", lone_wolf_duo: "Lone Wolf 2v2",
+            cs_4v4: "Clash Squad 4v4", br_solo: "BR Solo",
+            br_duo: "BR Duo", br_squad: "BR Squad"
+        };
+        const tournamentId = new URLSearchParams(location.search).get("tournament_id");
+        const statusMsg = document.getElementById("status-msg");
+        const list = document.getElementById("player-list");
+
+        async function init() {
+            if (!tournamentId) {
+                document.getElementById("t-title").textContent = "Tournament not found";
+                statusMsg.textContent = "Open this page from the Players button on a tournament.";
+                return;
+            }
+
+            const { data: t, error: tErr } = await window.db
+                .from("tournaments")
+                .select("id, title, game_mode, map, max_slots, start_time")
+                .eq("id", tournamentId)
+                .maybeSingle();
+
+            if (tErr || !t) {
+                document.getElementById("t-title").textContent = "Tournament not found";
+                return;
+            }
+
+            document.getElementById("t-title").textContent = t.title;
+            document.getElementById("t-info").textContent =
+                (MODE_NAMES[t.game_mode] || t.game_mode) + " | " + (t.map || "") +
+                (t.start_time ? " | " + new Date(t.start_time).toLocaleString() : "");
+            document.getElementById("join-link").href =
+                "register.html?tournament_id=" + encodeURIComponent(t.id);
+
+            const { data: players, error } = await window.db
+                .rpc("get_tournament_players", { t_id: tournamentId });
+
+            if (error) {
+                console.error(error);
+                statusMsg.textContent = "Unable to load players. (Run the Step 20 SQL in Supabase first.)";
+                return;
+            }
+
+            document.getElementById("t-count").textContent =
+                "Registered: " + players.length + "/" + t.max_slots;
+
+            if (!players.length) {
+                statusMsg.textContent = "No players have registered yet. Be the first!";
+                return;
+            }
+
+            players.forEach((p, i) => {
+                const card = document.createElement("div");
+                card.className = "tournament-card player-row";
+
+                const h = document.createElement("h3");
+                h.textContent = "#" + (i + 1) + " " + (p.team_name || p.gaming_name);
+                const badge = document.createElement("span");
+                badge.className = "badge badge-" + p.approval_status;
+                badge.textContent = p.approval_status;
+                h.append(" ", badge);
+                card.append(h);
+
+                if (p.team_name) {
+                    const members = [p.gaming_name, ...(p.teammates || [])].filter(Boolean);
+                    const m = document.createElement("p");
+                    m.textContent = "Players: " + members.join(", ");
+                    card.append(m);
+                }
+                list.append(card);
+            });
+        }
+
+        init();
+    </script>
+    <script src="social.js"></script>
+</body>
+</html>

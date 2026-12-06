@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - MH TOURNAMENT</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>🔥 MH TOURNAMENT</h1>
+        <p>MY PROFILE</p>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="my-matches.html">My Matches</a>
+            <a href="#" id="logout-btn">Logout</a>
+        </nav>
+    </header>
+
+    <main class="admin-wrap">
+        <p id="user-line"></p>
+
+        <section>
+            <h2>Player Card</h2>
+            <div id="profile-card" class="tournament-card reg-card">
+                <p>Loading...</p>
+            </div>
+        </section>
+
+        <section>
+            <h2>Edit Profile</h2>
+            <form id="profile-form" class="profile-form">
+                <label for="real_name">Real Name</label>
+                <input type="text" id="real_name" maxlength="60" autocomplete="name">
+
+                <label for="dob">Date of Birth</label>
+                <input type="date" id="dob" min="1950-01-01">
+
+                <label for="gender">Gender</label>
+                <select id="gender">
+                    <option value="">Select</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                    <option value="prefer_not_to_say">Prefer not to say</option>
+                </select>
+
+                <label for="game_name">Free Fire Name (IGN)</label>
+                <input type="text" id="game_name" maxlength="40">
+
+                <label for="game_uid">Free Fire UID</label>
+                <input type="text" id="game_uid" maxlength="15" inputmode="numeric"
+                       pattern="[0-9]{6,15}" title="UID must be 6 to 15 digits">
+
+                <label for="instagram_name">Instagram Name</label>
+                <input type="text" id="instagram_name" maxlength="40" placeholder="e.g. mh_sanket_ff">
+
+                <label for="instagram_link">Instagram Link</label>
+                <input type="url" id="instagram_link" maxlength="200"
+                       placeholder="https://www.instagram.com/yourname">
+
+                <button type="submit" class="btn" id="save-btn">Save Profile</button>
+            </form>
+            <p id="profile-message"></p>
+            <p class="hint">🔒 Your real name, date of birth and Instagram are private. Only you and the admin can see them. Other players only see your Free Fire name.</p>
+        </section>
+
+        <section>
+            <h2>My Tournaments</h2>
+            <p id="reg-status">Loading...</p>
+            <div id="reg-list"></div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+    <script>
+        const GENDER_NAMES = {
+            male: "Male", female: "Female", other: "Other", prefer_not_to_say: "Prefer not to say"
+        };
+        const MODE_NAMES = {
+            lone_wolf_single: "Lone Wolf 1v1", lone_wolf_duo: "Lone Wolf 2v2",
+            cs_4v4: "Clash Squad 4v4", br_solo: "BR Solo",
+            br_duo: "BR Duo", br_squad: "BR Squad"
+        };
+        const FIELDS = ["real_name", "dob", "gender", "game_name", "game_uid", "instagram_name", "instagram_link"];
+
+        const card = document.getElementById("profile-card");
+        const form = document.getElementById("profile-form");
+        const msg = document.getElementById("profile-message");
+        let userId = null;
+
+        function line(label, value) {
+            const p = document.createElement("p");
+            const b = document.createElement("strong");
+            b.textContent = label + ": ";
+            p.append(b, document.createTextNode(value || "-"));
+            return p;
+        }
+
+        // Only real https Instagram links are allowed (blocks javascript: and other sites)
+        function safeInstaUrl(text) {
+            if (!text) return null;
+            try {
+                const u = new URL(text);
+                const host = u.hostname.toLowerCase();
+                if (u.protocol === "https:" &&
+                    (host === "instagram.com" || host === "www.instagram.com") &&
+                    u.pathname.length > 1) {
+                    return u.href;
+                }
+            } catch (e) { /* invalid URL */ }
+            return null;
+        }
+
+        function renderCard(p) {
+            card.replaceChildren();
+            if (!p) {
+                card.append(document.createTextNode("Profile not filled yet. Fill the form below and press Save."));
+                return;
+            }
+            const h = document.createElement("h3");
+            h.textContent = p.game_name || p.real_name || "Player";
+            card.append(
+                h,
+                line("Real Name", p.real_name),
+                line("Date of Birth", p.dob ? new Date(p.dob + "T00:00:00").toLocaleDateString() : ""),
+                line("Gender", GENDER_NAMES[p.gender]),
+                line("Free Fire Name", p.game_name),
+                line("Free Fire UID", p.game_uid)
+            );
+
+            const ig = document.createElement("p");
+            const b = document.createElement("strong");
+            b.textContent = "Instagram: ";
+            ig.append(b, document.createTextNode(p.instagram_name || "-"));
+            const url = safeInstaUrl(p.instagram_link);
+            if (url) {
+                const a = document.createElement("a");
+                a.href = url;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                a.textContent = " Open ↗";
+                ig.append(a);
+            }
+            card.append(ig);
+        }
+
+        function fillForm(p) {
+            FIELDS.forEach(f => { document.getElementById(f).value = (p && p[f]) || ""; });
+        }
+
+        document.getElementById("dob").max = new Date().toISOString().slice(0, 10);
+
+        document.getElementById("logout-btn").addEventListener("click", async (e) => {
+            e.preventDefault();
+            await window.db.auth.signOut();
+            location.href = "login.html";
+        });
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const clean = id => document.getElementById(id).value.trim() || null;
+
+            const row = { user_id: userId, updated_at: new Date().toISOString() };
+            FIELDS.forEach(f => { row[f] = clean(f); });
+
+            if (row.instagram_link && !safeInstaUrl(row.instagram_link)) {
+                msg.textContent = "Instagram link must start with https://www.instagram.com/";
+                return;
+            }
+            if (row.dob && row.dob > new Date().toISOString().slice(0, 10)) {
+                msg.textContent = "Date of birth cannot be in the future.";
+                return;
+            }
+
+            const btn = document.getElementById("save-btn");
+            btn.disabled = true;
+            msg.textContent = "Saving...";
+
+            const { data, error } = await window.db
+                .from("player_profiles")
+                .upsert(row, { onConflict: "user_id" })
+                .select()
+                .single();
+
+            btn.disabled = false;
+            if (error) {
+                console.error(error);
+                msg.textContent = "Error: " + error.message;
+                return;
+            }
+            renderCard(data);
+            msg.textContent = "✅ Profile saved!";
+        });
+
+        async function loadMyTournaments() {
+            const status = document.getElementById("reg-status");
+            const list = document.getElementById("reg-list");
+
+            const { data: regs, error } = await window.db
+                .from("registrations")
+                .select("id, tournament_id, team_name, approval_status, created_at")
+                .eq("user_id", userId)
+                .order("created_at", { ascending: false });
+
+            if (error) { status.textContent = "Error: " + error.message; return; }
+            if (!regs.length) {
+                status.textContent = "You have not joined any tournament yet.";
+                return;
+            }
+
+            const ids = [...new Set(regs.map(r => r.tournament_id))];
+            const { data: ts } = await window.db
+                .from("tournaments")
+                .select("id, title, game_mode, map, start_time")
+                .in("id", ids);
+            const tMap = {};
+            (ts || []).forEach(t => tMap[t.id] = t);
+
+            status.textContent = regs.length + " tournament(s) joined";
+
+            regs.forEach(reg => {
+                const t = tMap[reg.tournament_id] || {};
+                const c = document.createElement("div");
+                c.className = "tournament-card reg-card";
+
+                const h = document.createElement("h3");
+                h.textContent = t.title || "Tournament";
+                const badge = document.createElement("span");
+                badge.className = "badge badge-" + reg.approval_status;
+                badge.textContent = reg.approval_status;
+                h.append(" ", badge);
+
+                const actions = document.createElement("div");
+                actions.className = "card-actions";
+                const players = document.createElement("a");
+                players.className = "btn btn-ghost";
+                players.href = "players.html?tournament_id=" + encodeURIComponent(reg.tournament_id);
+                players.textContent = "👥 Players";
+                const room = document.createElement("a");
+                room.className = "btn";
+                room.href = "my-matches.html";
+                room.textContent = "Room Details";
+                actions.append(players, room);
+
+                c.append(
+                    h,
+                    line("Mode", MODE_NAMES[t.game_mode] || t.game_mode),
+                    line("Map", t.map),
+                    line("Start", t.start_time ? new Date(t.start_time).toLocaleString() : "To be announced"),
+                    line("Team", reg.team_name),
+                    actions
+                );
+                list.append(c);
+            });
+        }
+
+        async function init() {
+            const { data: { session } } = await window.db.auth.getSession();
+            if (!session) { location.href = "login.html?next=profile.html"; return; }
+            userId = session.user.id;
+            document.getElementById("user-line").textContent = "Logged in as " + session.user.email;
+
+            const { data: p, error } = await window.db
+                .from("player_profiles")
+                .select("*")
+                .eq("user_id", userId)
+                .maybeSingle();
+
+            if (error) {
+                console.error(error);
+                card.textContent = "Error: " + error.message + " (Run the Step 20 SQL in Supabase first.)";
+            } else {
+                fillForm(p);
+                renderCard(p);
+            }
+            loadMyTournaments();
+        }
+
+        init();
+    </script>
+    <script src="social.js"></script>
+</body>
+</html>
