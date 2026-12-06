@@ -25,7 +25,7 @@ function showAdmin(show) {
     loginSection.hidden = show;
     adminArea.hidden = !show;
     logoutBtn.hidden = !show;
-    if (show) { loadRegistrations(); refreshTournamentLists(); }
+    if (show) { loadRegistrations(); refreshTournamentLists(); loadAnnouncements(); }
 }
 
 // Keep admin logged in after page refresh
@@ -581,3 +581,94 @@ document.getElementById("game_mode").addEventListener("change", (e) => {
     else if (mode) slots.value = 2;
     else slots.value = "";
 });
+
+
+// ---------- ANNOUNCEMENTS ----------
+const annForm = document.getElementById("ann-form");
+const annMsg = document.getElementById("ann-message");
+const annList = document.getElementById("ann-list");
+
+annForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = document.getElementById("ann-title").value.trim();
+    const message = document.getElementById("ann-text").value.trim();
+    if (!title || !message) { annMsg.textContent = "Title and message are required."; return; }
+
+    annMsg.textContent = "Posting...";
+    const { error } = await window.db.from("announcements").insert([{ title, message }]);
+    if (error) {
+        console.error(error);
+        annMsg.textContent = "Error: " + error.message + " (Run the Step 22 SQL first.)";
+        return;
+    }
+    annForm.reset();
+    annMsg.textContent = "Announcement posted! It is now visible on the home page.";
+    loadAnnouncements();
+});
+
+async function loadAnnouncements() {
+    annList.replaceChildren();
+    const { data, error } = await window.db
+        .from("announcements")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+    if (error) { annMsg.textContent = "Error: " + error.message; return; }
+    if (!data.length) { annList.textContent = "No announcements yet."; return; }
+
+    data.forEach(a => {
+        const card = document.createElement("div");
+        card.className = "tournament-card reg-card";
+
+        const h = document.createElement("h3");
+        h.textContent = a.title;
+        const badge = document.createElement("span");
+        badge.className = "badge " + (a.is_active ? "badge-published" : "badge-draft");
+        badge.textContent = a.is_active ? "visible" : "hidden";
+        h.append(" ", badge);
+
+        const msg = document.createElement("p");
+        msg.className = "announce-text";
+        msg.textContent = a.message;
+
+        const actions = document.createElement("div");
+        actions.className = "reg-actions";
+
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "btn";
+        toggle.textContent = a.is_active ? "Hide" : "Show";
+        toggle.addEventListener("click", () => setAnnouncementActive(a.id, !a.is_active));
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn reject-btn";
+        del.textContent = "Delete";
+        del.addEventListener("click", () => deleteAnnouncement(a));
+
+        actions.append(toggle, del);
+        card.append(h, msg, line("Posted", new Date(a.created_at).toLocaleString()), actions);
+        annList.append(card);
+    });
+}
+
+async function setAnnouncementActive(id, active) {
+    const { data, error } = await window.db
+        .from("announcements").update({ is_active: active }).eq("id", id).select();
+    if (error || !data || !data.length) {
+        annMsg.textContent = "Update failed. " + (error ? error.message : "Check admin policy.");
+        return;
+    }
+    loadAnnouncements();
+}
+
+async function deleteAnnouncement(a) {
+    if (!confirm('Delete announcement "' + a.title + '"?')) return;
+    const { data, error } = await window.db
+        .from("announcements").delete().eq("id", a.id).select();
+    if (error || !data || !data.length) {
+        annMsg.textContent = "Delete failed. " + (error ? error.message : "Check admin policy.");
+        return;
+    }
+    loadAnnouncements();
+}

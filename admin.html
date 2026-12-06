@@ -132,6 +132,17 @@
         </section>
 
         <section>
+            <h2>Announcements</h2>
+            <form id="ann-form">
+                <input type="text" id="ann-title" placeholder="Title (e.g. Room ID released!)" maxlength="100" required>
+                <textarea id="ann-text" placeholder="Message for all players" maxlength="600" rows="4" required></textarea>
+                <button type="submit" class="btn">Post Announcement</button>
+            </form>
+            <p id="ann-message"></p>
+            <div id="ann-list"></div>
+        </section>
+
+        <section>
             <h2>Registrations</h2>
             <div class="reg-toolbar">
                 <select id="reg-filter">

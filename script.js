@@ -2,6 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setupTabs();
     loadTournaments();
     loadWinners();
+    loadAnnouncements();
     setInterval(updateCountdowns, 1000);
 });
 
@@ -225,4 +226,49 @@ async function loadWinners() {
 
         box.append(card);
     });
+}
+
+
+async function loadAnnouncements() {
+    const section = document.getElementById("announcements");
+    const box = document.getElementById("announcement-list");
+    if (!section || !box) return;
+
+    const { data, error } = await window.db
+        .from("announcements")
+        .select("id, title, message, created_at")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+        .limit(5);
+
+    if (error) { console.error("Announcement error:", error); return; }
+    if (!data || !data.length) return;   // section stays hidden
+
+    box.replaceChildren();
+    data.forEach(a => {
+        const card = document.createElement("div");
+        card.className = "tournament-card announce-card";
+
+        const h = document.createElement("h3");
+        h.textContent = a.title;
+        // "NEW" badge for announcements posted in the last 48 hours
+        if (Date.now() - new Date(a.created_at).getTime() < 48 * 3600 * 1000) {
+            const n = document.createElement("span");
+            n.className = "badge badge-approved";
+            n.textContent = "new";
+            h.append(" ", n);
+        }
+
+        const msg = document.createElement("p");
+        msg.className = "announce-text";
+        msg.textContent = a.message;
+
+        const when = document.createElement("p");
+        when.className = "announce-date";
+        when.textContent = new Date(a.created_at).toLocaleString();
+
+        card.append(h, msg, when);
+        box.append(card);
+    });
+    section.hidden = false;
 }

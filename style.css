@@ -381,3 +381,22 @@ footer {
 .btn-small { padding: 7px 14px; font-size: 0.85rem; margin: 6px 0 4px; }
 .player-row a.btn { text-decoration: none; }
 .admin-wrap .player-row a.btn-ghost { color: var(--gold); }
+
+/* ===== Step 22: announcements ===== */
+.announce-list { display: grid; gap: 12px; max-width: 700px; margin: 0 auto; }
+.announce-card { border-left-color: var(--gold); }
+.announce-text { white-space: pre-line; overflow-wrap: anywhere; }
+.announce-date { color: var(--muted) !important; font-size: 0.8rem !important; margin-top: 8px !important; }
+textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #0c1220;
+    color: var(--text);
+    font-size: 16px;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
+}
+textarea:focus { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.25); }
